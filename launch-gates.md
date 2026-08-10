@@ -8,7 +8,7 @@
 - [x] 本地未登录 `/account` 跳转 `/sign-in`；API 返回 JSON 401。
 - [x] Google 登录、D1 保存、目标持久化、刷新读取、CSV 下载、专用 QA 记录删除、Account 与永久删除入口完成 E2E；未执行账户永久删除。
 - [ ] Plausible pageview/核心事件有真实证据。
-- [x] Actions Node.js 20 弃用警告已修复；run `31386271944` 构建/部署 PASS，日志无 Node.js 20 提示。
+- [x] Actions Node.js 20 弃用警告已修复；最新 run `31386539113` 构建/部署 PASS，日志无 Node.js 20 提示。
 - [ ] Free 第 10/11 条生产登录态边界有专项证据（本地 helper 边界复验通过）。
 - [ ] JSON 生产浏览器实际下载有专项证据（本地 JSON Blob round-trip 通过）。
 - [x] sitemap、robots、canonical、schema、OG 生产复验。
@@ -28,7 +28,7 @@
 - Worker version：`2e73e179-b986-414a-b179-9803295a9094`
 - deploy URL：`https://apscoretracker.simidas2017.workers.dev`
 - production URL：`https://apscoretracker.com`
-- latest Actions run：`31386271944`，build/deploy PASS；Worker version `f58e83cd-88ef-4f48-87dd-d90505a74169`
+- latest Actions run：`31386539113`，build/deploy PASS；Worker version `9a30440e-ef00-4662-b861-39e2d0d338b0`
 - 公开页/SEO/匿名鉴权 smoke：PASS
 - 浏览器登录态 E2E：PASS，账号 `simidas2017@gmail.com`
 - D1：专用记录创建和刷新持久化 PASS；精确删除 1 条后复核 QA 记录数为 0

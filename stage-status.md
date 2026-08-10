@@ -17,5 +17,5 @@
 | 02 PM recheck | DONE | 免费云同步范围、Stripe deferred 与禁止动作已确认 |
 | 09 QA | CONDITIONAL_GO | 既有生产登录态核心任务通过；Free 10/11、JSON 实际下载、Plausible 面板本轮仍缺生产证据；本地限额/JSON 代码级复验通过 |
 | Owner Review | GO | 当前免费生产范围已获授权并完成关键 E2E；永久账户删除未执行 |
-| 11 launch | LIVE | commit/push、Cloudflare deploy、公开页与登录态生产冒烟完成；Actions run `31386271944` 已 PASS 且无 Node.js 20 提示；Plausible 证据作为上线后观测项 |
+| 11 launch | LIVE | commit/push、Cloudflare deploy、公开页与登录态生产冒烟完成；Actions run `31386539113` 已 PASS 且无 Node.js 20 提示；Plausible 证据作为上线后观测项 |
 | 12 data review | WAITING | 等新版本上线和数据窗口 |

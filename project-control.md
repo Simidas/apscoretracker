@@ -61,7 +61,7 @@
 
 ## 2026-08-10 返修复验
 
-- `.github/workflows/deploy.yml` 已将 `actions/checkout`、`actions/setup-node` 升级到 v6，`cloudflare/wrangler-action` 升级到 v4；Node.js 22、部署命令、分支和 Secrets 未改变。YAML/语义检查、`git diff --check` 通过；尚待新的 GitHub Actions run 确认警告消失。
+- `.github/workflows/deploy.yml` 已将 `actions/checkout`、`actions/setup-node` 升级到 v6，`cloudflare/wrangler-action` 升级到 v4；Node.js 22、部署命令、分支和 Secrets 未改变。Actions run `31386271944` 的构建和部署全部 PASS，日志未出现 Node.js 20 弃用提示；Worker version `f58e83cd-88ef-4f48-87dd-d90505a74169`。日志中的 npm 依赖弃用提示与 Actions runtime 无关。
 - Free 限额本地边界复验：同一科 9 条允许、10 条拒绝新增、另一科仍允许；结果符合每科 10 条服务端规则。尚无新的生产登录态第 10/11 条证据。
 - JSON 导出代码级复验：`application/json` Blob 可解析回原记录，文件名为 `ap-score-tracker-records.json`；生产浏览器实际下载尚未复测。
 - Plausible 源码仍配置 `Practice Test Saved` 事件；生产面板证据未取得，保持 `PARTIAL`，不以脚本加载成功替代面板证据。

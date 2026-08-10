@@ -51,7 +51,7 @@
 | Free 第 10/11 条生产登录态边界 | PARTIAL | 本轮浏览器扩展多次超时，未执行新的生产保存；既有生产证据仅到 1/10 |
 | JSON 生产浏览器实际下载 | PARTIAL | 本轮无前台登录态，未取得新的实际下载文件；CSV 的既有生产下载证据仍有效 |
 | Plausible 生产事件面板 | PARTIAL | 源码仍配置 `Practice Test Saved`，但生产面板没有新证据 |
-| GitHub Actions Node.js 20 警告 | PARTIAL | workflow runtime 已升级且 YAML/语义检查通过；待 GitHub 新 run 复验警告消失 |
+| GitHub Actions Node.js 20 警告 | PASS | run `31386271944` 的 checkout、Node setup、构建、Cloudflare 部署全部通过；日志无 Node.js 20 提示，仅有独立的 npm 依赖弃用提示 |
 
 ## 未测试 / 上线后观测
 

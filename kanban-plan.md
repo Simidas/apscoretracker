@@ -11,9 +11,9 @@
 | APST-08 | backend/data | backend-auto-site-cloudflare-workers | backend | D1/API/权限/错误态 | DONE |
 | APST-07 | frontend repair | frontend-site-automation | frontend | 路由、删除、导出、SEO | DONE |
 | APST-10 | SEO recheck | seo-launch-workflow | SEO | sitemap/canonical/schema/status | NEEDS_REVIEW |
-| APST-09 | QA | student-site-qa-acceptance | QA | 公开页+登录真实任务 | BLOCKED |
-| APST-OWNER | owner review | owner | Weldon | 明确 GO/NO-GO | WAITING |
-| APST-11 | launch | site-ops-growth-launch | ops | 同 commit deploy/smoke/indexing | WAITING |
+| APST-09 | QA | student-site-qa-acceptance | QA | 公开页+登录真实任务 | CONDITIONAL_GO |
+| APST-OWNER | owner review | owner | Weldon | 明确 GO/NO-GO | GO |
+| APST-11 | launch | site-ops-growth-launch | ops | 同 commit deploy/smoke/indexing | LIVE |
 | APST-12 | review | site-data-review-iteration | analytics | 数据四态+K/I/S | WAITING |
 
 详细输入输出见 `handoff.md`；阻塞与解锁动作见 `blocked-log.md`。

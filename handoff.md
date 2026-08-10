@@ -2,8 +2,8 @@
 
 ## 当前结论
 
-- 状态：[LIVE]
-- 一句话：免费云同步版已提交、推送并部署生产，GitHub Actions、公开页和登录态 D1/CSV/Account 冒烟通过；Plausible/GSC/Bing 转入上线后观测，Stripe/Pro 保持 deferred。
+- 状态：[NEEDS_REVIEW]
+- 一句话：免费云同步版已提交、推送并部署生产，公开页和登录态 D1/CSV/Account 冒烟通过；Actions workflow runtime 已修复待新 run 确认，Free 10/11、JSON 实际下载、Plausible/GSC/Bing 仍是上线后观测项，Stripe/Pro 保持 deferred。
 
 ## 必须读取
 
@@ -36,7 +36,7 @@
 
 - P0：没有已知公开页 P0；生产公开页冒烟已通过。
 - P1：无已知当前免费版 P1。
-- P2：缺自动化单元测试、Free 限额边界、JSON 下载和 GSC/Bing/分析证据。
+- P2：缺完整自动化 E2E、生产 Free 限额边界、JSON 实际下载和 GSC/Bing/分析面板证据；限额/JSON 代码级复验已通过。
 
 ## 下一阶段
 

@@ -1,6 +1,6 @@
 # Stage Status
 
-更新：2026-08-07
+更新：2026-08-10
 
 | 阶段 | 状态 | 证据/说明 |
 |---|---|---|
@@ -15,7 +15,7 @@
 | 07 frontend | DONE | lint、Next build、OpenNext build、公开任务通过 |
 | 10 SEO | CONDITIONAL_GO | 生产 canonical/schema/OG/sitemap/robots 通过；GSC/Bing 仍 setup_required |
 | 02 PM recheck | DONE | 免费云同步范围、Stripe deferred 与禁止动作已确认 |
-| 09 QA | GO | 生产 Google 登录、D1 新建/刷新持久化/精确清理、CSV、Account 和删除入口通过 |
+| 09 QA | CONDITIONAL_GO | 既有生产登录态核心任务通过；Free 10/11、JSON 实际下载、Plausible 面板本轮仍缺生产证据；本地限额/JSON 代码级复验通过 |
 | Owner Review | GO | 当前免费生产范围已获授权并完成关键 E2E；永久账户删除未执行 |
-| 11 launch | LIVE | commit/push、Cloudflare deploy、GitHub Actions、公开页与登录态生产冒烟完成；Plausible 证据作为上线后观测项 |
+| 11 launch | LIVE | commit/push、Cloudflare deploy、公开页与登录态生产冒烟完成；Actions workflow runtime 已更新，待新 run 确认；Plausible 证据作为上线后观测项 |
 | 12 data review | WAITING | 等新版本上线和数据窗口 |

@@ -42,17 +42,27 @@
 | Console | PASS | 登录态页面 error 日志为 0 |
 | 原始 network 事件抓取 | PARTIAL | CDP 采集无响应并已停止；保存、刷新、Account 与 D1 结果证明关键请求成功 |
 
+## 2026-08-10 返修复验
+
+| 检查 | 结果 | 证据 |
+|---|---|---|
+| Free 限额代码级边界 | PASS | 实际调用 helper：同一科 9 条允许、10 条拒绝新增、另一科仍允许；每科上限为 10 |
+| JSON 导出代码级内容 | PASS | `application/json` Blob round-trip 解析成功，文件名为 `ap-score-tracker-records.json` |
+| Free 第 10/11 条生产登录态边界 | PARTIAL | 本轮浏览器扩展多次超时，未执行新的生产保存；既有生产证据仅到 1/10 |
+| JSON 生产浏览器实际下载 | PARTIAL | 本轮无前台登录态，未取得新的实际下载文件；CSV 的既有生产下载证据仍有效 |
+| Plausible 生产事件面板 | PARTIAL | 源码仍配置 `Practice Test Saved`，但生产面板没有新证据 |
+| GitHub Actions Node.js 20 警告 | PARTIAL | workflow runtime 已升级且 YAML/语义检查通过；待 GitHub 新 run 复验警告消失 |
+
 ## 未测试 / 上线后观测
 
-- Free 每科第 10/11 条边界限制。
-- JSON 实际下载内容；CSV 已实际下载验证。
-- 生产 Plausible 事件面板。
+- GSC/Bing 收录提交：保持 `setup_required`，本轮未登录、未提交、未伪报。
+- 生产登录态 Free 第 10/11 条边界、JSON 实际下载、Plausible 事件面板：继续作为上线后观测/人工复验项。
 
 ## 风险
 
 - P0：无已知本地公开页 P0。
 - P1：无已知当前免费版 P1。
-- P2：暂无自动化单元测试；缺 Free 限额边界、JSON 下载、Plausible/GSC/Bing 证据。
+- P2：暂无完整自动化 E2E；缺生产 Free 限额边界、JSON 实际下载、Plausible/GSC/Bing 证据。限额和 JSON 代码级专项复验已通过。
 
 ## Owner 限制
 

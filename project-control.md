@@ -7,7 +7,7 @@
 商业化：当前免费；Pro/Stripe 延后
 当前模式：automation_factory
 当前状态：LIVE
-最后更新：2026-08-07
+最后更新：2026-08-10
 
 ## Owner 只需要处理
 
@@ -58,5 +58,13 @@
 - 匿名试算：35/45 + 12/18 → 72% / Estimate 4。
 - `/api/me` 未登录：401 JSON。
 - Billing disabled：503 JSON `FEATURE_DISABLED`。
+
+## 2026-08-10 返修复验
+
+- `.github/workflows/deploy.yml` 已将 `actions/checkout`、`actions/setup-node` 升级到 v6，`cloudflare/wrangler-action` 升级到 v4；Node.js 22、部署命令、分支和 Secrets 未改变。YAML/语义检查、`git diff --check` 通过；尚待新的 GitHub Actions run 确认警告消失。
+- Free 限额本地边界复验：同一科 9 条允许、10 条拒绝新增、另一科仍允许；结果符合每科 10 条服务端规则。尚无新的生产登录态第 10/11 条证据。
+- JSON 导出代码级复验：`application/json` Blob 可解析回原记录，文件名为 `ap-score-tracker-records.json`；生产浏览器实际下载尚未复测。
+- Plausible 源码仍配置 `Practice Test Saved` 事件；生产面板证据未取得，保持 `PARTIAL`，不以脚本加载成功替代面板证据。
+- 浏览器扩展在本轮进入生产 Tracker/读取 Plausible 面板时多次超时，未执行生产保存、删除、下载或外部提交动作。
 
 事实源：本文件 + `stage-status.md` + `kanban-plan.md` + `blocked-log.md`。

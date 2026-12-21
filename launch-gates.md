@@ -1,5 +1,13 @@
 # Launch Gates
 
+## 2026-12-21 生产更新
+
+- [x] Owner 已确认；`main` 的 `a78cc70` 由 Actions `50709124983` 部署，Worker `3ebe95bb-cb0d-4384-8ca7-59c88c5fe68a` 为 100% 流量。
+- [x] 生产公开页、SEO 文件、匿名 API、科目预选、移动端草稿隔离通过。详见 [QA 报告](docs/qa-report.md)。
+- [ ] 本次真实登录复验、Free 生产第 10/11 条、JSON 下载与 Plausible 面板仍待补证。未执行 GSC/Bing 提交或生产账户写入。
+
+## 历史上线清单（2026-08）
+
 - [x] lint、build、OpenNext build 通过。
 - [x] 实现 commit `8d8f8f49c5f2a14ccffc5911b0141a8baee4e913` 已推送并由同一工作树直接部署 Cloudflare。
 - [x] 首页、Tracker、5 个支持科目、2 篇博客、Privacy、Terms 均为 200。

@@ -113,3 +113,12 @@
 - `wrangler dev --local` 无 Clerk 隔离副本与项目同版源码、相同依赖解析。Chrome 从 Biology 点击进入 60 分制 MCQ，填写 54 分、备注和 71% 滑块后切换 AP Lang，确认独立默认值，再切回确认输入恢复。375、768、1440 px 视口无水平溢出。
 - 启用 Clerk 的最终本机 Worker，普通 HTTP 请求访问首页、Tracker、五个支持科目页、robots 与 sitemap 均为 200。法律别名 308，匿名 `/api/me`、`/api/records`、`/api/targets` 均为 401 UNAUTHENTICATED。浏览器文档请求触发 Clerk 307 handshake，隔离测试禁止跳转外站，此部分为 PARTIAL。
 - 无生产写入。真实登录、生产 D1、线上 JSON 下载及生产部署均未复验。
+
+## 2026-12-21 生产复验 — a78cc70
+
+- 发布前：Node 22 下 23/23 测试、lint、类型和差异检查通过。独立复验未发现 P0/P1 阻塞。生产 D1 无待执行迁移。
+- [Actions 50709124983](https://github.com/Simidas/apscoretracker/actions/runs/50709124983) 成功，Worker `3ebe95bb-cb0d-4384-8ca7-59c88c5fe68a` 占 100%。Tracker 路由 9.68 kB、首屏 JS 163 kB。部署前后脚本由 `page-082780fb6bd6892e.js` 变为 `page-d319e471fb181829.js`。
+- 23 个只读 HTTP 检查通过。11 个 sitemap 页面均为 200 且 canonical 正确，首页 schema、OG 与分析脚本存在，robots 指向 sitemap，Chemistry 为 noindex，法律别名 308，未知页 404。Tracker 原有标题为 h2，仍缺 h1（P2）。
+- 匿名 `/account` 307 到 `/sign-in`；`/api/me`、`/api/records` 和 `/api/targets` 均为 401 UNAUTHENTICATED。五科页面 10 个预选链接均生效。
+- [生产 Chrome 截图](screens/tracker-production-2026-12-21.png)：375 px 触控点击 Biology 进入 60 分制 MCQ，填写示例分数、备注和 71% 主题值，切换 AP Lang 后草稿隔离，切回 Biology 正确恢复。375/768/1440 px 无横向溢出，测试期间页面异常、控制台错误和站内 HTTP 失败数均为 0。
+- 匿名流程 PASS，真实登录态 PARTIAL。已有浏览器会话连接超时，隔离 Chrome 为游客。未向生产账户写入记录，未验证生产限额边界、JSON 文件和 Plausible 面板。GSC/Bing 未提交。

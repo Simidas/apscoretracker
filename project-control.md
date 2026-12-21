@@ -7,7 +7,14 @@
 商业化：当前免费；Pro/Stripe 延后
 当前模式：automation_factory
 当前状态：LIVE
-最后更新：2026-12-20
+最后更新：2026-12-21
+
+## 2026-12-21 Tracker 生产发布（LIVE）
+
+- Weldon 已确认本轮提交、推送、部署与线上复验。发布提交 `a78cc70be98bdeb199dbeeb3706853616d524727`，分支 `main`，推送后本地 HEAD 与 origin/main 一致，记录验收结果前工作树干净。
+- [Actions 50709124983](https://github.com/Simidas/apscoretracker/actions/runs/50709124983) 安装、构建、部署成功。Cloudflare 版本 `3ebe95bb-cb0d-4384-8ca7-59c88c5fe68a` 承接 100% 流量，已与 Actions 日志交叉验证。B-07 已解除。
+- 部署 URL https://apscoretracker.simidas2017.workers.dev ，生产 URL https://apscoretracker.com 。生产公开路由、科目预选、匿名移动交互和 API 鉴权通过；详见 `docs/qa-report.md`。D1 无待应用迁移，未修改生产业务数据。
+- 登录态 QA 为 PARTIAL。真实账户第 10/11 条和 JSON 下载、Plausible 事件面板待复验。GSC/Bing 仍为 setup_required，未提交。以下内容为历史记录。
 
 ## 2026-12-20 构建恢复与草稿隔离（本地，未发布）
 

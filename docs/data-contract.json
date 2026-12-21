@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "AP Score Tracker V2 API Contract",
-  "version": "2026-08-06",
+  "version": "2026-12-13",
   "auth": "Clerk session cookie",
   "plans": {
     "free": { "recordsPerSubject": 10, "subjects": 5 },
@@ -10,7 +10,12 @@
   "endpoints": {
     "GET /api/me": { "auth": true, "response": "account, subscription, usage, limits" },
     "GET /api/records": { "auth": true, "response": "records[]" },
-    "POST /api/records": { "auth": true, "errors": ["INVALID_INPUT", "LIMIT_REACHED"] },
+    "POST /api/records": {
+      "auth": true,
+      "date": "Optional parseable date string; defaults to server time",
+      "quota": "Conditional insert per user and subject, excluding soft-deleted records",
+      "errors": ["INVALID_INPUT", "LIMIT_REACHED", "SERVER_ERROR"]
+    },
     "DELETE /api/records/:id": { "auth": true, "response": "ok" },
     "GET /api/targets": { "auth": true, "response": "targets" },
     "PUT /api/targets": { "auth": true, "errors": ["INVALID_INPUT"] },

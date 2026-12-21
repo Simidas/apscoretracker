@@ -88,3 +88,28 @@
 部署版本：`2e73e179-b986-414a-b179-9803295a9094`。
 
 [QA_GO]
+
+## 2026-12-13 Tracker 本地回归（未发布）
+
+历史 `QA_GO` 仅覆盖此前生产版。本轮按前端、后端及学生站 QA 清单分别记录构建指标、数据库测试与用户操作，未连接生产账户。
+
+| 项目 | 结果 | 验证方式 |
+|---|---|---|
+| 首屏 JS | PASS | 同环境 `npm run build`，30/30 静态页面生成。Tracker 路由 115 → 9.43 kB，First Load JS 268 → 163 kB（-39.2%），首页保持 161 kB。已保存记录需要图表时再下载图表代码；未测线上加载时间。 |
+| 科目入口 | PASS | 解析构建 HTML，5 个已支持科目页各有 2 个入口携带正确科目 ID，5 个科目页与 Tracker 的 canonical 未变。 |
+| 数据与限额 | PASS | Node 22.17.1 `npm test` 共 23 项。内存 SQLite 执行真实 migration 和记录 SQL，使用 D1 接口模拟层；9 条时双写仅 1 条成功，第 11 条返回 403，软删除释放额度，用户及科目隔离，数据库失败返回 500。覆盖无效请求和备份字段。 |
+| 浏览器操作 | PASS（本地） | 隔离 Chrome 加载 Tracker 组件与构建 CSS，模拟 Clerk 与 API。375/1440 px 无横向溢出；Biology 预选、同页登录保留草稿、切换账号清空草稿、加载失败阻止保存与导出、重试、调整目标不重置滑块、图表绘制通过。 |
+| 文件与异常 | PASS（本地） | 实际下载 `ap-score-tracker-records.json` 并解析比对全部记录。无效或超限备份零写入，导入至 10 后删除回 9。模拟部分删除成功 8/9、部分导入成功 1/3，页面数量匹配，无额外 `/api/me` 请求。逐条导入遇网络故障时可能部分完成。 |
+| 静态检查 | PASS | `npm run lint`、测试脚本 ESLint、`tsc --noEmit`、`git diff --check`、data contract 解析。 |
+| Cloudflare 打包 | BLOCKED | `opennextjs-cloudflare build` 在版本检查处退出，Next.js 15.5.18 不满足本地 OpenNext 支持要求，见 B-07。未生成可发布结论。 |
+
+生产 Clerk/D1 限额与下载、Plausible 面板及 GSC/Bing 均未复验，未执行任何生产写入。
+
+## 2026-12-20 本地 Worker 复验
+
+- B-07 本地解除。Next.js 15.5.31、React 18.3.1、OpenNext Cloudflare 1.21.2、Wrangler 4.172.1。仅开发模式初始化 Cloudflare 本地绑定，避免构建时出现 `SQLITE_BUSY_RECOVERY`。未采用隔离试验中的 Next.js 16 / React 19。
+- Node 22.17.1 下 `npm ci --dry-run --ignore-scripts`、`npm test`（23/23）、`npm run lint`、测试文件 ESLint、`tsc --noEmit`、`git diff --check` 通过。未运行 GitHub Actions。保留 next lint 弃用提示和 Wrangler 兼容日期提示。
+- `opennextjs-cloudflare build` 通过，30/30 静态页面，生成 `.open-next/worker.js`。最终路由体积 9.68 kB，Tracker 首屏 JS 163 kB，首页 161 kB。
+- `wrangler dev --local` 无 Clerk 隔离副本与项目同版源码、相同依赖解析。Chrome 从 Biology 点击进入 60 分制 MCQ，填写 54 分、备注和 71% 滑块后切换 AP Lang，确认独立默认值，再切回确认输入恢复。375、768、1440 px 视口无水平溢出。
+- 启用 Clerk 的最终本机 Worker，普通 HTTP 请求访问首页、Tracker、五个支持科目页、robots 与 sitemap 均为 200。法律别名 308，匿名 `/api/me`、`/api/records`、`/api/targets` 均为 401 UNAUTHENTICATED。浏览器文档请求触发 Clerk 307 handshake，隔离测试禁止跳转外站，此部分为 PARTIAL。
+- 无生产写入。真实登录、生产 D1、线上 JSON 下载及生产部署均未复验。

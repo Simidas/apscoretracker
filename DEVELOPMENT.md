@@ -39,7 +39,7 @@ AP Score Tracker 是一个面向 AP 考生的在线分数追踪工具。它不�
 
 | 层级 | 技术 | 当前版本/状态 | 说明 |
 |---|---|---:|---|
-| 框架 | Next.js | 15.5.18 | App Router |
+| 框架 | Next.js | 15.5.31 | App Router |
 | 运行时 | React | 18.3.1 | 函数组件 + Hooks |
 | 语言 | TypeScript | 5.9.3 | 严格模式配置见 `tsconfig.json` |
 | 样式 | Tailwind CSS | 3.4.19 | 自定义 CSS variables + utility classes |
@@ -52,15 +52,15 @@ AP Score Tracker 是一个面向 AP 考生的在线分数追踪工具。它不�
 | Auth | Clerk | development 已联调 | 生产实例和 secrets 上线前配置 |
 | Billing | Stripe | V2 骨架已接入 | Elements 为目标，Checkout 为备选 |
 | 部署 | Cloudflare Workers | Wrangler + OpenNext | 非 Cloudflare Pages 静态导出 |
-| 构建适配 | `@opennextjs/cloudflare` | 1.19.11 | 生成 `.open-next/worker.js` |
-| CLI | Wrangler | 4.94.0 | 建议 Node 22 |
+| 构建适配 | `@opennextjs/cloudflare` | 1.21.2 | 生成 `.open-next/worker.js` |
+| CLI | Wrangler | 4.172.1 | 使用 Node 22.12+ |
 | CI/CD | GitHub Actions | push main 自动部署 | `npx opennextjs-cloudflare build` → `wrangler deploy` |
 
 ### 本地环境注意
 
-- 建议使用 Node 22。当前 Cloudflare 相关依赖在 Node 20.11.1 下会有 engine warning。
+- 使用 Node 22.12+（本地验证为 22.17.1），`npm test` 用内存 SQLite 检查配额和记录校验，不需要生产凭据。
 - `next build` 曾提示上级目录存在 `/Users/weldon/package-lock.json`，可能干扰 workspace root 推断。如继续出现，可删除无关上级 lockfile，或在 `next.config.mjs` 设置 `outputFileTracingRoot`。
-- `eslint-config-next` 目前仍是 `14.2.35`，和 Next 15 不完全一致，后续可单独对齐。
+- `eslint-config-next` 与框架版本保持一致。打包后用 `npx wrangler dev --local` 验证实际请求。
 
 ---
 
@@ -313,7 +313,7 @@ V2 D1 需要在真实数据库创建后往 `wrangler.jsonc` 增加：
 `next.config.mjs`：
 
 - `images.unoptimized = true`
-- 调用 `initOpenNextCloudflareForDev()` 以支持 OpenNext dev 场景
+- 仅在开发模式调用 `initOpenNextCloudflareForDev()`，避免构建进程争用本地 SQLite
 
 ### 6.3 GitHub Actions
 

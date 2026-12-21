@@ -150,6 +150,36 @@ export const subjects: Subject[] = [
   },
 ];
 
+export function isExamRecord(value: unknown): value is ExamRecord {
+  if (!value || typeof value !== "object") return false;
+  const record = value as Partial<ExamRecord>;
+  const subject = subjects.find((item) => item.id === record.subjectId);
+  if (!subject) return false;
+
+  return (
+    typeof record.id === "string" &&
+    typeof record.date === "string" &&
+    Number.isFinite(Date.parse(record.date)) &&
+    typeof record.mcqScore === "number" &&
+    record.mcqScore >= 0 && record.mcqScore <= subject.mcqMax &&
+    typeof record.frqScore === "number" &&
+    record.frqScore >= 0 && record.frqScore <= subject.frqMax &&
+    typeof record.totalPercent === "number" &&
+    record.totalPercent >= 0 && record.totalPercent <= 100 &&
+    typeof record.apScore === "number" &&
+    Number.isInteger(record.apScore) &&
+    record.apScore >= 1 && record.apScore <= 5 &&
+    (record.notes === undefined || typeof record.notes === "string") &&
+    record.topicScores != null &&
+    typeof record.topicScores === "object" &&
+    !Array.isArray(record.topicScores) &&
+    Object.entries(record.topicScores).every(([id, score]) =>
+      subject.topics.some((topic) => topic.id === id) &&
+      Number.isFinite(score) && score >= 0 && score <= 100
+    )
+  );
+}
+
 export function getSubject(subjectId: string) {
   return subjects.find((subject) => subject.id === subjectId) ?? subjects[0];
 }

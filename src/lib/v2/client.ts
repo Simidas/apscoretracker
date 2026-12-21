@@ -87,18 +87,20 @@ async function apiRequest<T>(input: string, init?: RequestInit): Promise<T> {
     },
   });
 
-  const payload = (await response.json().catch(() => ({}))) as
-    | T
-    | ApiErrorPayload;
+  const payload = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const error = (payload as ApiErrorPayload).error;
+    const error = (payload as ApiErrorPayload | null)?.error;
 
     throw new ClientApiError(
       response.status,
       error?.code ?? "SERVER_ERROR",
       error?.message ?? "Something went wrong. Please try again."
     );
+  }
+
+  if (!payload || typeof payload !== "object" || !Object.keys(payload).length) {
+    throw new ClientApiError(502, "SERVER_ERROR", "Unexpected response. Please try again.");
   }
 
   return payload as T;

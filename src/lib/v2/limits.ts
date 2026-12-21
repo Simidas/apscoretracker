@@ -1,4 +1,4 @@
-import type { PlanLimits, SubscriptionTier, UsageSummary } from "@/lib/v2/types";
+import type { PlanLimits, SubscriptionTier } from "@/lib/v2/types";
 
 export const FREE_RECORDS_PER_SUBJECT = 10;
 export const FREE_SUBJECT_LIMIT = 5;
@@ -33,20 +33,4 @@ export function getTierFromStatus(
   }
 
   return "free";
-}
-
-export function canCreateRecord(
-  tier: SubscriptionTier,
-  usage: UsageSummary,
-  subjectId: string
-) {
-  const limits = getPlanLimits(tier);
-
-  if (limits.recordsPerSubject === null) {
-    return true;
-  }
-
-  const subjectRecordCount = usage.recordsBySubject[subjectId] ?? 0;
-
-  return subjectRecordCount < limits.recordsPerSubject;
 }

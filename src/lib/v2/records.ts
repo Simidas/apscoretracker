@@ -6,7 +6,7 @@ import {
 } from "@/lib/tracker-data";
 import { ApiError } from "@/lib/v2/api";
 import { getDb } from "@/lib/v2/cloudflare";
-import { canCreateRecord, getTierFromStatus } from "@/lib/v2/limits";
+import { getPlanLimits, getTierFromStatus } from "@/lib/v2/limits";
 import type {
   ApiExamRecord,
   CreateRecordInput,
@@ -112,19 +112,11 @@ export async function createRecord(user: UserRow, input: CreateRecordInput) {
   validateRawScore(input.frqScore, 0, subject.frqMax, "frqScore");
 
   const topicScores = validateTopicScores(input.subjectId, input.topicScores);
-  const usage = await getUsageSummary(user.id);
   const effectiveTier = getTierFromStatus(
     user.subscription_tier,
     user.subscription_status
   );
-
-  if (!canCreateRecord(effectiveTier, usage, input.subjectId)) {
-    throw new ApiError(
-      403,
-      "LIMIT_REACHED",
-      "Free accounts can save up to 10 practice tests per subject."
-    );
-  }
+  const { recordsPerSubject } = getPlanLimits(effectiveTier);
 
   const totalPercent = calculateTotalPercent(
     subject,
@@ -137,7 +129,7 @@ export async function createRecord(user: UserRow, input: CreateRecordInput) {
   const date = input.date ?? now;
   const notes = input.notes?.trim() || null;
 
-  await getDb()
+  const result = await getDb()
     .prepare(
       `
       INSERT INTO exam_records (
@@ -154,7 +146,11 @@ export async function createRecord(user: UserRow, input: CreateRecordInput) {
         created_at,
         updated_at
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      WHERE ? IS NULL OR (
+        SELECT COUNT(*) FROM exam_records
+        WHERE user_id = ? AND subject_id = ? AND deleted_at IS NULL
+      ) < ?
       `
     )
     .bind(
@@ -169,9 +165,29 @@ export async function createRecord(user: UserRow, input: CreateRecordInput) {
       JSON.stringify(topicScores),
       notes,
       now,
-      now
+      now,
+      recordsPerSubject,
+      user.id,
+      input.subjectId,
+      recordsPerSubject
     )
     .run();
+
+  if (
+    result.success &&
+    result.meta?.changes === 0 &&
+    recordsPerSubject !== null
+  ) {
+    throw new ApiError(
+      403,
+      "LIMIT_REACHED",
+      `Free accounts can save up to ${recordsPerSubject} practice tests per subject.`
+    );
+  }
+
+  if (!result.success || result.meta?.changes !== 1) {
+    throw new ApiError(500, "SERVER_ERROR", "Unable to save record.");
+  }
 
   return {
     id,

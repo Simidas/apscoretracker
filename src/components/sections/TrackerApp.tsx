@@ -1,17 +1,9 @@
 "use client";
 
 import { useClerk, useUser } from "@clerk/nextjs";
-import { ChangeEvent, useEffect, useMemo, useState } from "react";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { ChangeEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import {
   BarChart3,
   Cloud,
@@ -31,6 +23,7 @@ import {
   calculateTotalPercent,
   ExamRecord,
   getSubject,
+  isExamRecord,
   subjects,
   TopicScores,
 } from "@/lib/tracker-data";
@@ -45,10 +38,19 @@ import {
   type AccountSummary,
 } from "@/lib/v2/client";
 
+const ProgressChart = dynamic(() => import("./ProgressChart"), {
+  loading: () => <EmptyState text="Loading progress chart..." />,
+});
+
 const dateFormatter = new Intl.DateTimeFormat("en", {
   month: "short",
   day: "numeric",
 });
+
+function formatRecordDate(date: string) {
+  const timestamp = Date.parse(date);
+  return Number.isFinite(timestamp) ? dateFormatter.format(timestamp) : "Unknown date";
+}
 
 const clerkConfigured = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
 
@@ -78,14 +80,13 @@ function trackEvent(name: string, props?: Record<string, string | number>) {
 }
 
 export default function TrackerApp() {
+  const router = useRouter();
   if (!clerkConfigured) {
     return (
       <TrackerExperience
         isAuthLoaded
         isSignedIn={false}
-        requestSignIn={() => {
-          window.location.href = "/sign-in";
-        }}
+        requestSignIn={() => router.push("/sign-in")}
       />
     );
   }
@@ -94,11 +95,18 @@ export default function TrackerApp() {
 }
 
 function ConfiguredTrackerApp() {
-  const { isLoaded, isSignedIn } = useUser();
+  const { isLoaded, isSignedIn, user } = useUser();
   const clerk = useClerk();
+  const [session, setSession] = useState({ owner: user?.id, key: 0 });
+
+  // Keep a guest's draft on sign-in, but reset all data when leaving an account.
+  if (isLoaded && session.owner !== user?.id) {
+    setSession({ owner: user?.id, key: session.key + (session.owner ? 1 : 0) });
+  }
 
   return (
     <TrackerExperience
+      key={session.key}
       isAuthLoaded={isLoaded}
       isSignedIn={Boolean(isSignedIn)}
       requestSignIn={() =>
@@ -117,28 +125,59 @@ type TrackerExperienceProps = {
   requestSignIn: () => void;
 };
 
+type PracticeDraft = {
+  mcqScore: string;
+  frqScore: string;
+  notes: string;
+  topicScores: TopicScores;
+};
+
+function subscribeToNavigation(onChange: () => void) {
+  window.addEventListener("popstate", onChange);
+  return () => window.removeEventListener("popstate", onChange);
+}
+
 function TrackerExperience({
   isAuthLoaded,
   isSignedIn,
   requestSignIn,
 }: TrackerExperienceProps) {
-  const [selectedSubjectId, setSelectedSubjectId] = useState(subjects[0].id);
+  const linkedSubject = useSyncExternalStore(
+    subscribeToNavigation,
+    () => new URLSearchParams(window.location.search).get("subject"),
+    () => null
+  );
+  const [chosenSubject, setChosenSubject] = useState<string | null>(null);
+  const selectedSubject = getSubject(chosenSubject ?? linkedSubject ?? subjects[0].id);
+  const selectedSubjectId = selectedSubject.id;
   const [records, setRecords] = useState<ExamRecord[]>([]);
   const [targets, setTargets] = useState<
     Record<string, 1 | 2 | 3 | 4 | 5>
   >({});
   const [account, setAccount] = useState<AccountSummary | null>(null);
-  const [mcqScore, setMcqScore] = useState("");
-  const [frqScore, setFrqScore] = useState("");
-  const [notes, setNotes] = useState("");
-  const [topicScores, setTopicScores] = useState<TopicScores>({});
+  const [drafts, setDrafts] = useState<Record<string, PracticeDraft>>(() =>
+    Object.fromEntries(subjects.map((subject) => [
+      subject.id,
+      {
+        mcqScore: "",
+        frqScore: "",
+        notes: "",
+        topicScores: Object.fromEntries(subject.topics.map(({ id }) => [id, 70])),
+      },
+    ]))
+  );
+  const { mcqScore, frqScore, notes, topicScores } = drafts[selectedSubjectId];
   const [formError, setFormError] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
-  const [isDataLoading, setIsDataLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [isSavingTarget, setIsSavingTarget] = useState(false);
   const [isMutating, setIsMutating] = useState(false);
-  const [targetScore, setTargetScoreState] = useState<1 | 2 | 3 | 4 | 5>(3);
+  const importActive = useRef(false);
+  const targetScore = targets[selectedSubjectId] ?? 3;
+  const isDataLoading = isSignedIn && !account && !loadFailed;
+  const actionsDisabled = !isAuthLoaded || (isSignedIn && !account) || isMutating;
 
-  const selectedSubject = getSubject(selectedSubjectId);
   const numericMcq = Number(mcqScore) || 0;
   const numericFrq = Number(frqScore) || 0;
   const totalPercent = calculateTotalPercent(
@@ -152,7 +191,7 @@ function TrackerExperience({
     () =>
       records
         .filter((record) => record.subjectId === selectedSubjectId)
-        .sort((a, b) => a.date.localeCompare(b.date)),
+        .sort((a, b) => (Date.parse(a.date) || 0) - (Date.parse(b.date) || 0)),
     [records, selectedSubjectId]
   );
 
@@ -170,13 +209,6 @@ function TrackerExperience({
       return { ...topic, average };
     });
   }, [selectedSubject, subjectRecords, topicScores]);
-
-  const chartData = subjectRecords.map((record, index) => ({
-    name: `Test ${index + 1}`,
-    date: dateFormatter.format(new Date(record.date)),
-    apScore: record.apScore,
-    totalPercent: record.totalPercent,
-  }));
 
   const studyTips = useMemo(() => {
     if (!subjectRecords.length) {
@@ -222,21 +254,9 @@ function TrackerExperience({
   }, [latestRecord, targetScore]);
 
   useEffect(() => {
-    if (!isAuthLoaded) {
-      return;
-    }
-
-    if (!isSignedIn) {
-      setRecords([]);
-      setTargets({});
-      setAccount(null);
-      setIsDataLoading(false);
-      return;
-    }
+    if (!isAuthLoaded || !isSignedIn) return;
 
     let cancelled = false;
-    setIsDataLoading(true);
-    setFormError("");
 
     Promise.all([
       fetchRecords(),
@@ -249,33 +269,38 @@ function TrackerExperience({
         setRecords(nextRecords);
         setTargets(nextTargets);
         setAccount(nextAccount);
+        setLoadFailed(false);
       })
       .catch((error) => {
         if (!cancelled) {
+          setLoadFailed(true);
           setFormError(getErrorMessage(error, "Unable to load cloud data."));
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setIsDataLoading(false);
         }
       });
 
     return () => {
       cancelled = true;
+      importActive.current = false;
     };
-  }, [isAuthLoaded, isSignedIn]);
+  }, [isAuthLoaded, isSignedIn, loadAttempt]);
 
-  useEffect(() => {
-    setTopicScores(
-      Object.fromEntries(selectedSubject.topics.map((topic) => [topic.id, 70]))
-    );
-    setTargetScoreState(targets[selectedSubject.id] ?? 3);
-  }, [selectedSubject, targets]);
+  function updateDraft(changes: Partial<PracticeDraft>) {
+    setDrafts((current) => ({
+      ...current,
+      [selectedSubjectId]: { ...current[selectedSubjectId], ...changes },
+    }));
+  }
+
+  function retryLoad() {
+    setLoadFailed(false);
+    setFormError("");
+    setLoadAttempt((attempt) => attempt + 1);
+  }
 
   function handleTargetChange(score: 1 | 2 | 3 | 4 | 5) {
     const previousScore = targetScore;
-    setTargetScoreState(score);
+    setFormError("");
+    setStatusMessage("");
     setTargets((current) => ({ ...current, [selectedSubjectId]: score }));
 
     if (!isSignedIn) {
@@ -283,23 +308,19 @@ function TrackerExperience({
       return;
     }
 
+    setIsSavingTarget(true);
     void updateTargetScore(selectedSubjectId, score)
       .then(() => {
         setStatusMessage("Target score synced.");
       })
       .catch((error) => {
-        setTargetScoreState(previousScore);
         setTargets((current) => ({
           ...current,
           [selectedSubjectId]: previousScore,
         }));
         setFormError(getErrorMessage(error, "Unable to save target score."));
-      });
-  }
-
-  async function refreshAccount() {
-    const nextAccount = await fetchAccountSummary();
-    setAccount(nextAccount);
+      })
+      .finally(() => setIsSavingTarget(false));
   }
 
   async function saveRecord() {
@@ -339,12 +360,9 @@ function TrackerExperience({
       });
 
       setRecords((current) => [...current, record]);
-      setMcqScore("");
-      setFrqScore("");
-      setNotes("");
+      updateDraft({ mcqScore: "", frqScore: "", notes: "" });
       setStatusMessage("Practice test saved to the cloud.");
       trackEvent("Practice Test Saved", { subject: selectedSubjectId });
-      await refreshAccount();
     } catch (error) {
       setFormError(getErrorMessage(error, "Unable to save practice test."));
     } finally {
@@ -363,7 +381,6 @@ function TrackerExperience({
       await removeRecord(id);
       setRecords((current) => current.filter((record) => record.id !== id));
       setStatusMessage("Practice test deleted.");
-      await refreshAccount();
     } catch (error) {
       setFormError(getErrorMessage(error, "Unable to delete practice test."));
     } finally {
@@ -415,20 +432,21 @@ function TrackerExperience({
     setFormError("");
 
     try {
-      await Promise.all(
+      const results = await Promise.allSettled(
         recordsToDelete.map((record) => removeRecord(record.id))
       );
-      const deletedIds = new Set(recordsToDelete.map((record) => record.id));
+      const deletedIds = new Set(
+        recordsToDelete
+          .filter((_, index) => results[index].status === "fulfilled")
+          .map((record) => record.id)
+      );
       setRecords((current) =>
         current.filter((record) => !deletedIds.has(record.id))
       );
-      setStatusMessage(successMessage);
-      await refreshAccount();
-    } catch (error) {
-      setFormError(getErrorMessage(error, "Unable to clear cloud records."));
-      const latestRecords = await fetchRecords().catch(() => null);
-      if (latestRecords) {
-        setRecords(latestRecords);
+      if (deletedIds.size === recordsToDelete.length) {
+        setStatusMessage(successMessage);
+      } else {
+        setFormError(`Deleted ${deletedIds.size} of ${recordsToDelete.length} records. Reload to check the remaining records.`);
       }
     } finally {
       setIsMutating(false);
@@ -441,14 +459,11 @@ function TrackerExperience({
       return;
     }
 
-    const data = JSON.stringify(records, null, 2);
-    const blob = new Blob([data], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "ap-score-tracker-records.json";
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadFile(
+      JSON.stringify(records, null, 2),
+      "application/json",
+      "ap-score-tracker-records.json"
+    );
   }
 
   function exportCsv() {
@@ -486,7 +501,7 @@ function TrackerExperience({
     );
   }
 
-  function importJson(event: ChangeEvent<HTMLInputElement>) {
+  async function importJson(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
     setFormError("");
@@ -499,65 +514,58 @@ function TrackerExperience({
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const importedRecords: ExamRecord[] = [];
-
-      try {
-        const parsed = JSON.parse(String(reader.result));
-        if (!Array.isArray(parsed)) {
-          setFormError("Import failed: JSON must be an array of records.");
-          return;
-        }
-
-        const validRecords = parsed.filter(isExamRecord);
-        if (!validRecords.length) {
-          setFormError("Import failed: no valid AP Score Tracker records found.");
-          return;
-        }
-
-        const confirmed = window.confirm(
-          `Import ${validRecords.length} records? Existing records will be kept.`
-        );
-        if (!confirmed) return;
-
-        setIsMutating(true);
-
-        for (const record of validRecords) {
-          const importedRecord = await createRecord({
-            subjectId: record.subjectId,
-            date: record.date,
-            mcqScore: record.mcqScore,
-            frqScore: record.frqScore,
-            topicScores: record.topicScores,
-            notes: record.notes,
-          });
-          importedRecords.push(importedRecord);
-        }
-
-        setRecords((current) => [...current, ...importedRecords]);
-        setStatusMessage(`${importedRecords.length} records imported to cloud.`);
-        await refreshAccount();
-      } catch (error) {
-        if (importedRecords.length) {
-          setRecords((current) => [...current, ...importedRecords]);
-          void refreshAccount();
-        }
-
-        const prefix = importedRecords.length
-          ? `${importedRecords.length} records imported before the error. `
-          : "Import failed. ";
-        setFormError(
-          `${prefix}${getErrorMessage(
-            error,
-            "Check the backup and your plan limit."
-          )}`
-        );
-      } finally {
-        setIsMutating(false);
+    setIsMutating(true);
+    importActive.current = true;
+    const imported: ExamRecord[] = [];
+    try {
+      const backup: unknown = JSON.parse(await file.text());
+      if (!importActive.current) return;
+      if (!Array.isArray(backup) || !backup.length) {
+        setFormError("Choose a JSON backup containing at least one practice test.");
+        return;
       }
-    };
-    reader.readAsText(file);
+
+      const invalid = backup.findIndex((record) => !isExamRecord(record));
+      if (invalid !== -1) {
+        setFormError(`Check record ${invalid + 1} in your backup. Nothing was imported.`);
+        return;
+      }
+
+      const limit = account?.limits.recordsPerSubject;
+      if (limit != null) {
+        for (const subject of subjects) {
+          const count = backup.filter((item) => item.subjectId === subject.id).length;
+          if (!count) continue;
+          const used = records.filter((item) => item.subjectId === subject.id).length;
+          if (used + count > limit) {
+            setFormError(
+              `${subject.shortName} has room for ${Math.max(0, limit - used)} more tests. Your backup contains ${count}. Nothing was imported.`
+            );
+            return;
+          }
+        }
+      }
+
+      if (!window.confirm(`Import ${backup.length} records? Existing records will be kept.`)) return;
+
+      for (const record of backup) {
+        if (!importActive.current) return;
+        const { subjectId, date, mcqScore, frqScore, topicScores, notes } = record;
+        imported.push(await createRecord({
+          subjectId, date, mcqScore, frqScore, topicScores, notes,
+        }));
+      }
+      setStatusMessage(`Imported ${imported.length} practice tests.`);
+    } catch (error) {
+      const message = error instanceof SyntaxError
+        ? "This file is not valid JSON."
+        : getErrorMessage(error, "Check the backup and your connection.");
+      setFormError(`Import stopped after ${imported.length} records. ${message}`);
+    } finally {
+      importActive.current = false;
+      if (imported.length) setRecords((current) => [...current, ...imported]);
+      setIsMutating(false);
+    }
   }
 
   return (
@@ -587,6 +595,13 @@ function TrackerExperience({
                     Loading your tracker...
                   </span>
                 </>
+              ) : loadFailed ? (
+                <>
+                  <span role="alert" className="text-red-200">Cloud data unavailable.</span>
+                  <Button size="sm" variant="secondary" onClick={retryLoad}>
+                    Retry
+                  </Button>
+                </>
               ) : isSignedIn ? (
                 <>
                   <Cloud size={16} className="text-accent-teal" />
@@ -612,7 +627,7 @@ function TrackerExperience({
             {isSignedIn ? (
               <label
                 className={`inline-flex h-10 items-center justify-center gap-2 rounded-button border border-border bg-surface px-5 py-2 text-sm font-medium text-text-primary transition-colors hover:bg-surface/80 ${
-                  isMutating
+                  actionsDisabled
                     ? "pointer-events-none cursor-not-allowed opacity-50"
                     : "cursor-pointer"
                 }`}
@@ -624,7 +639,7 @@ function TrackerExperience({
                   accept="application/json,.json"
                   className="sr-only"
                   onChange={importJson}
-                  disabled={isMutating}
+                  disabled={actionsDisabled}
                 />
               </label>
             ) : (
@@ -642,7 +657,7 @@ function TrackerExperience({
               variant="secondary"
               className="gap-2"
               onClick={exportJson}
-              disabled={!isAuthLoaded || isMutating}
+              disabled={actionsDisabled}
             >
               <Download size={16} />
               Export JSON
@@ -651,7 +666,7 @@ function TrackerExperience({
               variant="secondary"
               className="gap-2"
               onClick={exportCsv}
-              disabled={!isAuthLoaded || isMutating}
+              disabled={actionsDisabled}
             >
               <Download size={16} />
               Export CSV
@@ -660,7 +675,7 @@ function TrackerExperience({
               variant="ghost"
               className="gap-2"
               onClick={clearSubject}
-              disabled={!isAuthLoaded || isMutating}
+              disabled={actionsDisabled}
             >
               <RotateCcw size={16} />
               Clear Subject
@@ -669,7 +684,7 @@ function TrackerExperience({
               variant="ghost"
               className="gap-2"
               onClick={clearAllData}
-              disabled={!isAuthLoaded || isMutating}
+              disabled={actionsDisabled}
             >
               <Trash2 size={16} />
               Clear All Data
@@ -679,6 +694,7 @@ function TrackerExperience({
 
         {(formError || statusMessage) && (
           <div
+            role={formError ? "alert" : "status"}
             className={`mb-6 rounded-card border px-4 py-3 text-sm ${
               formError
                 ? "border-destructive/40 bg-destructive/10 text-red-200"
@@ -690,7 +706,7 @@ function TrackerExperience({
         )}
 
         <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
-          <div className="space-y-6">
+          <fieldset disabled={isMutating} className="min-w-0 space-y-6">
             <Panel>
               <label className="block text-sm font-medium text-text-primary mb-3">
                 Subject
@@ -699,12 +715,13 @@ function TrackerExperience({
                 {subjects.map((subject) => (
                   <button
                     key={subject.id}
+                    aria-pressed={selectedSubjectId === subject.id}
                     className={`min-h-11 rounded-button border px-3 text-sm transition-colors ${
                       selectedSubjectId === subject.id
                         ? "border-accent-teal bg-accent-teal/10 text-accent-teal"
                         : "border-border bg-background text-text-secondary hover:text-text-primary"
                     }`}
-                    onClick={() => setSelectedSubjectId(subject.id)}
+                    onClick={() => setChosenSubject(subject.id)}
                   >
                     {subject.shortName}
                   </button>
@@ -727,13 +744,13 @@ function TrackerExperience({
                   label={`MCQ / ${selectedSubject.mcqMax}`}
                   value={mcqScore}
                   max={selectedSubject.mcqMax}
-                  onChange={setMcqScore}
+                  onChange={(value) => updateDraft({ mcqScore: value })}
                 />
                 <NumberField
                   label={`FRQ / ${selectedSubject.frqMax}`}
                   value={frqScore}
                   max={selectedSubject.frqMax}
-                  onChange={setFrqScore}
+                  onChange={(value) => updateDraft({ frqScore: value })}
                 />
               </div>
 
@@ -757,6 +774,8 @@ function TrackerExperience({
                   Target AP Score
                 </label>
                 <select
+                  aria-label="Target AP Score"
+                  disabled={actionsDisabled || isSavingTarget}
                   value={targetScore}
                   onChange={(e) =>
                     handleTargetChange(Number(e.target.value) as 1 | 2 | 3 | 4 | 5)
@@ -772,21 +791,22 @@ function TrackerExperience({
               </div>
 
               <div className="mt-5">
-                <label className="block text-sm font-medium text-text-primary mb-2">
+                <label htmlFor="practice-notes" className="block text-sm font-medium text-text-primary mb-2">
                   Notes
                 </label>
                 <textarea
+                  id="practice-notes"
                   className="min-h-20 w-full rounded-button border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none transition-colors placeholder:text-text-secondary focus:border-accent-teal"
                   placeholder="Optional: test source, timing, what felt hard..."
                   value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
+                  onChange={(event) => updateDraft({ notes: event.target.value })}
                 />
               </div>
 
               <Button
                 className="mt-5 w-full gap-2"
                 onClick={saveRecord}
-                disabled={!isAuthLoaded || isDataLoading || isMutating}
+                disabled={actionsDisabled}
               >
                 {isMutating ? (
                   <LoaderCircle size={16} className="animate-spin" />
@@ -802,7 +822,7 @@ function TrackerExperience({
                     : "Sign In to Save"}
               </Button>
             </Panel>
-          </div>
+          </fieldset>
 
           <div className="space-y-6">
             <div className="grid gap-6 md:grid-cols-4">
@@ -841,53 +861,8 @@ function TrackerExperience({
               </div>
 
               <div className="h-72">
-                {chartData.length ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={chartData}>
-                      <defs>
-                        <linearGradient id="scoreFill" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#00E5CC" stopOpacity={0.35} />
-                          <stop offset="95%" stopColor="#00E5CC" stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid stroke="#1E1E28" vertical={false} />
-                      <XAxis dataKey="name" stroke="#8A8F98" tickLine={false} />
-                      <YAxis
-                        domain={[1, 5]}
-                        ticks={[1, 2, 3, 4, 5]}
-                        stroke="#8A8F98"
-                        tickLine={false}
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          background: "#141419",
-                          border: "1px solid #1E1E28",
-                          borderRadius: 8,
-                          color: "#E8ECF0",
-                        }}
-                        labelStyle={{ color: "#E8ECF0" }}
-                      />
-                      <ReferenceLine
-                        y={targetScore}
-                        stroke="#FFB800"
-                        strokeDasharray="6 4"
-                        strokeWidth={2}
-                        label={{
-                          value: `Target: AP ${targetScore}`,
-                          position: "right",
-                          fill: "#FFB800",
-                          fontSize: 12,
-                        }}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="apScore"
-                        stroke="#00E5CC"
-                        strokeWidth={3}
-                        fill="url(#scoreFill)"
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
+                {subjectRecords.length ? (
+                  <ProgressChart records={subjectRecords} targetScore={targetScore} />
                 ) : (
                   <EmptyState
                     text={
@@ -934,15 +909,14 @@ function TrackerExperience({
                       </div>
                       <input
                         type="range"
+                        disabled={isMutating}
                         min="0"
                         max="100"
                         value={topicScores[topic.id] ?? 0}
-                        onChange={(event) =>
-                          setTopicScores((current) => ({
-                            ...current,
-                            [topic.id]: Number(event.target.value),
-                          }))
-                        }
+                        onChange={(event) => {
+                          const value = event.target.valueAsNumber;
+                          updateDraft({ topicScores: { ...topicScores, [topic.id]: value } });
+                        }}
                         className="w-full accent-accent-teal"
                       />
                     </label>
@@ -993,7 +967,7 @@ function TrackerExperience({
                             AP {record.apScore}
                           </span>
                           <span className="text-sm text-text-secondary">
-                            {dateFormatter.format(new Date(record.date))}
+                            {formatRecordDate(record.date)}
                           </span>
                         </div>
                         <p className="mt-1 text-sm text-text-secondary">
@@ -1010,6 +984,7 @@ function TrackerExperience({
                       <button
                         className="inline-flex h-10 w-10 items-center justify-center rounded-button text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
                         onClick={() => deleteRecord(record.id)}
+                        disabled={actionsDisabled}
                         aria-label="Delete record"
                       >
                         <Trash2 size={16} />
@@ -1020,7 +995,9 @@ function TrackerExperience({
               ) : (
                 <EmptyState
                   text={
-                    isDataLoading
+                    loadFailed
+                      ? "Retry cloud sync to see your saved attempts."
+                      : isDataLoading
                       ? "Loading saved attempts..."
                       : isSignedIn
                         ? "No saved attempts for this subject yet."
@@ -1033,27 +1010,6 @@ function TrackerExperience({
         </div>
       </div>
     </section>
-  );
-}
-
-function isExamRecord(value: unknown): value is ExamRecord {
-  if (!value || typeof value !== "object") return false;
-
-  const record = value as Partial<ExamRecord>;
-  const knownSubject = subjects.some((subject) => subject.id === record.subjectId);
-
-  return (
-    typeof record.id === "string" &&
-    knownSubject &&
-    typeof record.date === "string" &&
-    typeof record.mcqScore === "number" &&
-    typeof record.frqScore === "number" &&
-    typeof record.totalPercent === "number" &&
-    typeof record.apScore === "number" &&
-    record.apScore >= 1 &&
-    record.apScore <= 5 &&
-    Boolean(record.topicScores) &&
-    typeof record.topicScores === "object"
   );
 }
 

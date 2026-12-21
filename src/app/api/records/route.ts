@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 
 import {
+  ApiError,
   apiErrorResponse,
   assertNumber,
   assertString,
@@ -30,9 +31,13 @@ export async function POST(request: NextRequest) {
     const subjectId = assertString(payload.subjectId, "subjectId");
     const mcqScore = assertNumber(payload.mcqScore, "mcqScore");
     const frqScore = assertNumber(payload.frqScore, "frqScore");
+    const date = payload.date;
+    if (date !== undefined && (typeof date !== "string" || !Number.isFinite(Date.parse(date)))) {
+      throw new ApiError(400, "INVALID_INPUT", "Enter a valid practice test date.");
+    }
     const record = await createRecord(user, {
       subjectId,
-      date: typeof payload.date === "string" ? payload.date : undefined,
+      date,
       mcqScore,
       frqScore,
       topicScores: optionalNumberRecord(payload.topicScores, "topicScores"),

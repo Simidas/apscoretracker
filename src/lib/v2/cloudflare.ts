@@ -6,7 +6,9 @@ type D1Result<T = unknown> = {
   results?: T[];
   success: boolean;
   error?: string;
-  meta?: unknown;
+  meta?: {
+    changes?: number;
+  };
 };
 
 export type D1PreparedStatement = {

@@ -41,7 +41,7 @@ export default function ApPsychPage() {
             and identify which units need more review. Try the estimator free, then sign in to save and sync your progress.
           </p>
           <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/tracker">
+            <Link href="/tracker?subject=ap-psych">
               <Button size="lg" className="gap-2">
                 Start Tracking AP Psych
                 <ArrowRight size={18} />
@@ -173,7 +173,7 @@ export default function ApPsychPage() {
           <p className="text-text-secondary mb-8">
             Join thousands of students tracking their AP scores and improving their results.
           </p>
-          <Link href="/tracker">
+          <Link href="/tracker?subject=ap-psych">
             <Button size="lg" className="gap-2">
               Start Tracking Free
               <ArrowRight size={18} />

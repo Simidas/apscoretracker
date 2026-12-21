@@ -46,7 +46,9 @@ export function apiErrorResponse(error: unknown) {
 }
 
 export async function readJsonObject(request: Request) {
-  const payload: unknown = await request.json();
+  const payload: unknown = await request.json().catch(() => {
+    throw new ApiError(400, "INVALID_INPUT", "Request body must be valid JSON.");
+  });
 
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw new ApiError(400, "INVALID_INPUT", "Request body must be an object.");
@@ -64,9 +66,9 @@ export function assertString(value: unknown, field: string) {
 }
 
 export function assertNumber(value: unknown, field: string) {
-  const numberValue = typeof value === "number" ? value : Number(value);
+  const numberValue = typeof value === "string" && value.trim() ? Number(value) : value;
 
-  if (!Number.isFinite(numberValue)) {
+  if (typeof numberValue !== "number" || !Number.isFinite(numberValue)) {
     throw new ApiError(400, "INVALID_INPUT", `${field} must be a number.`);
   }
 
